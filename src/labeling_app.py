@@ -3,6 +3,8 @@ import os
 import streamlit as st
 from pathlib import Path
 from ollama_classifier import classify_email
+
+from preprocessing import clean_email
 os.umask(0o077)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -56,63 +58,70 @@ st.write(f"Labeled: {completed}/{len(emails)}")
 st.divider()
 
 st.subheader(f"Email {index + 1} of {len(emails)}")
+left, right = st.columns([3, 2], gap="large")
 
-st.text(f"From: {email['sender']}")
-st.text(f"Subject: {email['subject']}")
-st.text(f"Date: {email['date']}")
+with left:
+    st.subheader(f"Email {index + 1} of {len(emails)}")
+    st.text(f"From: {email['sender']}")
+    st.text(f"Subject: {email['subject']}")
+    st.text(f"Date: {email['date']}")
 
-st.text_area(
-    "Email body",
-    value=email["body"],
-    height=300,
-    disabled=True
-)
+    st.caption("Email body")
 
-existing = labels.get(email["id"])
+    st.code(
+        clean_email(email["body"]),
+        language=None,
+        wrap_lines=True,
+        height=450
+    )
 
-label_key = f"label_{email['id']}"
+with right:
+    label_key = f"label_{email['id']}"
+    existing = labels.get(email["id"])
 
-if label_key not in st.session_state:
-    if existing:
-        st.session_state[label_key] = existing
-    else:
-        with st.spinner("AI is classifying email..."):
-            try:
-                st.session_state[label_key] = classify_email(
-                    email["subject"],
-                    email["body"]
-                )
-            except Exception:
-                st.session_state[label_key] = "NEEDS_REVIEW"
-                st.warning("Ollama unavailable. Select manually.")
+    if label_key not in st.session_state:
+        if existing:
+            st.session_state[label_key] = existing
+        else:
+            with st.spinner("AI is classifying..."):
+                try:
+                    st.session_state[label_key] = classify_email(
+                        email["subject"],
+                        email["body"]
+                    )
+                except Exception:
+                    st.session_state[label_key] = "NEEDS_REVIEW"
 
-st.subheader("Select Classification")
+    st.subheader("Classification")
 
-cols = st.columns(3)
+    st.info(
+        f"Selected: {st.session_state[label_key]}"
+    )
 
-for i, label in enumerate(LABELS):
-    with cols[i % 3]:
-        if st.button(
-            label.replace("_", " ").title(),
-            key=f"btn_{email['id']}_{label}",
-            use_container_width=True,
-            type="primary" if st.session_state[label_key] == label
-            else "secondary"
-        ):
-            st.session_state[label_key] = label
-            st.rerun()
+    cols = st.columns(2)
 
-selected = st.session_state[label_key]
+    for i, label in enumerate(LABELS):
+        with cols[i % 2]:
+            if st.button(
+                label.replace("_", " ").title(),
+                key=f"btn_{email['id']}_{label}",
+                use_container_width=True,
+                type="primary"
+                if st.session_state[label_key] == label
+                else "secondary"
+            ):
+                st.session_state[label_key] = label
+                st.rerun()
 
-col1, col2, col3 = st.columns(3)
+    selected = st.session_state[label_key]
 
-with col1:
-    if st.button("Previous", disabled=index == 0):
-        st.session_state.index -= 1
-        st.rerun()
+    st.divider()
 
-with col2:
-    if st.button("Save & Next", disabled=selected is None):
+    if st.button(
+        "Save & Next →",
+        use_container_width=True,
+        type="primary"
+    ):
         labels[email["id"]] = selected
 
         OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -127,10 +136,25 @@ with col2:
         )
         st.rerun()
 
-with col3:
-    if st.button("Skip", disabled=index == len(emails) - 1):
-        st.session_state.index += 1
-        st.rerun()
+    prev, skip = st.columns(2)
+
+    with prev:
+        if st.button(
+            "← Previous",
+            use_container_width=True,
+            disabled=index == 0
+        ):
+            st.session_state.index -= 1
+            st.rerun()
+
+    with skip:
+        if st.button(
+            "Skip →",
+            use_container_width=True,
+            disabled=index == len(emails) - 1
+        ):
+            st.session_state.index += 1
+            st.rerun()
 
 if completed == len(emails):
     st.success("All emails reviewed!")
