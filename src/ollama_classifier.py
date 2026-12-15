@@ -144,6 +144,23 @@ CLASSIFICATION RULES:
 
 14. Use NEEDS_REVIEW when genuinely uncertain.
 
+
+- Academic assignments and examinations are NON_JOB,
+  not recruitment assessments.
+
+- Career counseling and general career newsletters
+  are OTHER_JOB_RELATED.
+
+- Referrals to specific job openings are
+  JOB_OPPORTUNITY in the nine-class mapping.
+
+- Prioritize explicit recruitment assessments over
+  generic application confirmations.
+
+- Incomplete emails without sufficient context
+  must be classified as NEEDS_REVIEW.
+
+  
 Return only the requested JSON classification.
 """
 
